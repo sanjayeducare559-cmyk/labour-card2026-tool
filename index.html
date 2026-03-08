@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Labour Card Record Manager</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;padding:30px}
+.container{max-width:1100px;margin:auto;background:white;padding:25px;border-radius:10px}
+input{padding:8px;margin:5px;width:160px}
+button{padding:8px 14px;margin-top:10px;margin-right:6px}
+table{width:100%;border-collapse:collapse;margin-top:25px}
+th,td{border:1px solid #ccc;padding:8px;text-align:center}
+th{background:#eee}
+.alert{color:red;font-weight:bold}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Labour Card Record Tool</h2>
+<p>Fill details and click <b>Save Record</b>. You can edit and update records anytime.</p>
+
+<input id="name" placeholder="Name">
+<input id="app" placeholder="Application Number">
+<input id="aadhaar" placeholder="Aadhaar Number">
+<input id="dob" type="date">
+<input id="mobile" placeholder="Mobile Number">
+<input id="amount" placeholder="Amount">
+<input id="balance" placeholder="Balance Amount">
+<input id="renew" type="date" placeholder="Renewal Date">
+
+<br>
+<button onclick="saveRecord()">Save Record</button>
+<button onclick="updateRecord()">Update Record</button>
+<button onclick="clearData()">Clear All Data</button>
+<button onclick="exportData()">Export Data</button>
+<input type="file" id="importFile" style="display:none" onchange="importData(event)">
+<button onclick="document.getElementById('importFile').click()">Import Data</button>
+
+<table id="dataTable">
+<thead>
+<tr>
+<th>Name</th>
+<th>Application No</th>
+<th>Aadhaar</th>
+<th>DOB</th>
+<th>Mobile</th>
+<th>Amount</th>
+<th>Balance</th>
+<th>Renewal Date</th>
+<th>Status</th>
+<th>Edit</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+<script>
+let editIndex=null;
+
+function getRecords(){
+return JSON.parse(localStorage.getItem("labourRecords")||"[]");
+}
+
+function saveRecords(data){
+localStorage.setItem("labourRecords",JSON.stringify(data));
+}
+
+function saveRecord(){
+let records=getRecords();
+
+const record={
+name:document.getElementById("name").value,
+app:document.getElementById("app").value,
+aadhaar:document.getElementById("aadhaar").value,
+dob:document.getElementById("dob").value,
+mobile:document.getElementById("mobile").value,
+amount:document.getElementById("amount").value,
+balance:document.getElementById("balance").value,
+renew:document.getElementById("renew").value
+};
+
+records.push(record);
+saveRecords(records);
+clearForm();
+renderTable();
+
+function exportData(){
+const data=getRecords();
+const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="labour-card-records.json";
+a.click();
+}
+
+function importData(event){
+const file=event.target.files[0];
+if(!file) return;
+
+const reader=new FileReader();
+reader.onload=function(e){
+try{
+const data=JSON.parse(e.target.result);
+saveRecords(data);
+renderTable();
+alert("Data imported successfully");
+}catch(err){
+alert("Invalid file");
+}
+};
+reader.readAsText(file);
+}
+
+}
+
+function editRecord(index){
+let records=getRecords();
+let r=records[index];
+
+editIndex=index;
+
+document.getElementById("name").value=r.name;
+document.getElementById("app").value=r.app;
+document.getElementById("aadhaar").value=r.aadhaar;
+document.getElementById("dob").value=r.dob;
+document.getElementById("mobile").value=r.mobile;
+document.getElementById("amount").value=r.amount;
+document.getElementById("balance").value=r.balance;
+document.getElementById("renew").value=r.renew;
+}
+
+function updateRecord(){
+if(editIndex===null){alert("Select a record to edit first");return}
+
+let records=getRecords();
+
+records[editIndex]={
+name:document.getElementById("name").value,
+app:document.getElementById("app").value,
+aadhaar:document.getElementById("aadhaar").value,
+dob:document.getElementById("dob").value,
+mobile:document.getElementById("mobile").value,
+amount:document.getElementById("amount").value,
+balance:document.getElementById("balance").value,
+renew:document.getElementById("renew").value
+};
+
+saveRecords(records);
+editIndex=null;
+clearForm();
+renderTable();
+}
+
+function clearForm(){
+["name","app","aadhaar","dob","mobile","amount","balance","renew"].forEach(id=>document.getElementById(id).value="");
+}
+
+function daysLeft(date){
+const today=new Date();
+const renewDate=new Date(date);
+const diff=renewDate-today;
+return Math.ceil(diff/(1000*60*60*24));
+}
+
+function renderTable(){
+const records=getRecords();
+const tbody=document.querySelector("#dataTable tbody");
+
+tbody.innerHTML="";
+
+records.forEach((r,i)=>{
+let status="";
+let d=daysLeft(r.renew);
+
+if(!r.renew) status="-";
+else if(d<=0) status="Expired";
+else if(d<=30) status="Renew Soon ("+d+" days)";
+else status="Active";
+
+let tr=`<tr>
+<td>${r.name}</td>
+<td>${r.app}</td>
+<td>${r.aadhaar}</td>
+<td>${r.dob}</td>
+<td>${r.mobile}</td>
+<td>${r.amount}</td>
+<td>${r.balance}</td>
+<td>${r.renew}</td>
+<td class="alert">${status}</td>
+<td><button onclick="editRecord(${i})">Edit</button></td>
+</tr>`;
+
+tbody.innerHTML+=tr;
+});
+}
+
+function clearData(){
+if(confirm("Delete all records?")){
+localStorage.removeItem("labourRecords");
+renderTable();
+}
+}
+
+renderTable();
+</script>
+
+</body>
+</html>
